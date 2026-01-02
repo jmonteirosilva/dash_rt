@@ -1,0 +1,689 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gestão Reforma Tributária - Operacional</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;900&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: { sans: ['Inter', 'sans-serif'] },
+                }
+            }
+        }
+    </script>
+    <style>
+        .custom-scrollbar::-webkit-scrollbar { width: 6px; height: 6px; }
+        .custom-scrollbar::-webkit-scrollbar-track { background: transparent; }
+        .custom-scrollbar::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 10px; }
+        .loader { border-top-color: #4f46e5; animation: spinner 0.6s linear infinite; }
+        @keyframes spinner { to { transform: rotate(360deg); } }
+        
+        /* Bar chart animation */
+        .bar-grow { transition: width 1s cubic-bezier(0.4, 0, 0.2, 1); }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 antialiased min-h-screen pb-12 transition-colors duration-200">
+
+    <!-- Banner Offline -->
+    <div id="offline-banner" class="hidden bg-amber-500 text-white px-4 py-2 text-xs font-bold flex items-center justify-center gap-2 sticky top-0 z-50">
+        <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M18.364 5.636a9 9 0 010 12.728m0 0l-2.829-2.829m2.829 2.829L21 21M15.536 8.464a5 5 0 010 7.072m0 0l-2.829-2.829m-4.243 4.243a5 5 0 01-7.072 0m0 0l2.829-2.829m-4.243-4.243a9 9 0 0112.728 0m0 0l-2.829-2.829" /></svg>
+        MODO DEMO: Conexão offline. Exibindo dados de simulação local.
+    </div>
+
+    <!-- Header -->
+    <header class="bg-white border-b border-slate-200 sticky top-0 z-40 shadow-sm transition-colors">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+            <div class="flex items-center gap-3">
+                <div class="bg-indigo-600 text-white p-2 rounded-xl shadow-lg shadow-indigo-100">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" /></svg>
+                </div>
+                <div>
+                    <h1 class="text-base md:text-lg font-black text-slate-800 leading-none tracking-tight">REFORMA TRIBUTÁRIA</h1>
+                    <p class="text-[10px] font-bold text-slate-400 uppercase tracking-widest mt-1">Gestão Inteligente • Painel Operacional</p>
+                </div>
+            </div>
+            
+            <div class="flex items-center gap-2">
+                <!-- Seletor de Visualização -->
+                <div class="flex bg-slate-100 p-1 rounded-xl mr-2">
+                    <button onclick="setView('table')" id="view-table-btn" class="px-3 py-1.5 rounded-lg text-[10px] font-black uppercase transition-all bg-white text-indigo-600 shadow-sm">Lista</button>
+                    <button onclick="setView('analytics')" id="view-analytics-btn" class="px-3 py-1.5 rounded-lg text-[10px] font-black uppercase transition-all text-slate-400">Gestão</button>
+                </div>
+
+                <button onclick="fetchData()" id="sync-btn" class="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-xl text-xs font-black transition-all flex items-center gap-2 active:scale-95 shadow-lg shadow-indigo-100">
+                    <svg id="sync-icon" xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" /></svg>
+                    <span class="hidden sm:inline">SINCRONIZAR</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+        
+        <!-- KPIs -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+            <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-100 flex items-center justify-between">
+                <div>
+                    <p class="text-[11px] font-bold text-slate-400 uppercase mb-1">Clientes Totais</p>
+                    <h3 id="stat-total" class="text-2xl font-black text-slate-800">0</h3>
+                </div>
+                <div class="p-3 rounded-xl bg-blue-50 text-blue-600"><svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z" /></svg></div>
+            </div>
+            <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-100 flex items-center justify-between">
+                <div>
+                    <p class="text-[11px] font-bold text-slate-400 uppercase mb-1">Atualizações Feitas</p>
+                    <h3 id="stat-done" class="text-2xl font-black text-slate-800">0</h3>
+                    <p id="stat-percent" class="text-[10px] text-slate-400 mt-1 font-medium italic">0% concluído</p>
+                </div>
+                <div class="p-3 rounded-xl bg-emerald-50 text-emerald-600"><svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" /></svg></div>
+            </div>
+            <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-100 flex items-center justify-between">
+                <div>
+                    <p class="text-[11px] font-bold text-slate-400 uppercase mb-1">Casos Pendentes</p>
+                    <h3 id="stat-pending" class="text-2xl font-black text-slate-800">0</h3>
+                </div>
+                <div class="p-3 rounded-xl bg-amber-50 text-amber-600"><svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" /></svg></div>
+            </div>
+        </div>
+
+        <!-- Seção de Analytics (Gerência) -->
+        <div id="analytics-section" class="hidden space-y-6">
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <!-- Health Check do Projeto -->
+                <div class="bg-white rounded-3xl border border-slate-200 p-6 shadow-sm">
+                    <h4 class="text-[10px] font-black uppercase text-slate-400 tracking-widest mb-6 flex items-center gap-2">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" /></svg>
+                        Saúde do Projeto
+                    </h4>
+                    
+                    <div class="space-y-6">
+                        <div>
+                            <div class="flex justify-between items-end mb-2">
+                                <span class="text-sm font-bold text-slate-700">Progresso Geral</span>
+                                <span id="health-percent" class="text-2xl font-black text-indigo-600">0%</span>
+                            </div>
+                            <div class="w-full bg-slate-100 h-4 rounded-full overflow-hidden border border-slate-200">
+                                <div id="health-bar" class="bg-indigo-600 h-full bar-grow w-0"></div>
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-2 gap-4">
+                            <div class="p-4 bg-slate-50 rounded-2xl border border-slate-100">
+                                <span class="text-[9px] font-black text-slate-400 uppercase block mb-1">Média Diária</span>
+                                <span id="stat-avg" class="text-lg font-bold text-slate-800">0.0</span>
+                                <span class="text-[10px] text-slate-400"> atualiz./dia</span>
+                            </div>
+                            <div class="p-4 bg-indigo-50 rounded-2xl border border-indigo-100">
+                                <span class="text-[9px] font-black text-indigo-400 uppercase block mb-1">Estimativa de Término</span>
+                                <span id="stat-estimate" class="text-lg font-bold text-indigo-600">--/--/----</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Ranking de Operadores -->
+                <div class="bg-white rounded-3xl border border-slate-200 p-6 shadow-sm">
+                    <h4 class="text-[10px] font-black uppercase text-slate-400 tracking-widest mb-6 flex items-center gap-2">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6" /></svg>
+                        Performance por Operador
+                    </h4>
+                    
+                    <div id="operator-ranking" class="space-y-4 max-h-[250px] overflow-y-auto custom-scrollbar pr-2">
+                        <!-- Gerado via JS -->
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Seção de Tabela (Operacional) -->
+        <div id="table-section">
+            <!-- Filtros -->
+            <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 mb-6">
+                <div class="flex items-center gap-2 mb-4 text-slate-400">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z" /></svg>
+                    <span class="text-[10px] font-black uppercase tracking-widest">Painel de Controle Operacional</span>
+                </div>
+                
+                <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+                    <div class="relative">
+                        <input type="text" id="search-input" oninput="applyFilters()" placeholder="Buscar por ID ou Nome..." class="w-full pl-4 pr-4 py-2.5 rounded-xl border border-slate-100 bg-slate-50 text-slate-800 focus:ring-2 focus:ring-indigo-500 outline-none text-sm transition-all font-medium placeholder:text-slate-400">
+                    </div>
+
+                    <select id="operator-filter" onchange="applyFilters()" class="w-full px-3 py-2.5 rounded-xl border border-slate-100 bg-slate-50 text-slate-800 focus:ring-2 focus:ring-indigo-500 outline-none text-sm font-bold cursor-pointer transition-all">
+                        <option value="Todos">Filtrar por Operador</option>
+                    </select>
+
+                    <div class="flex items-center gap-1 bg-slate-50 p-1 rounded-xl border border-slate-100">
+                        <button onclick="setFilter('type', 'Todos')" id="btn-type-Todos" class="flex-1 py-1.5 rounded-lg text-[10px] font-black uppercase transition-all bg-white text-indigo-600 shadow-sm">Todos</button>
+                        <button onclick="setFilter('type', 'Empresarial')" id="btn-type-Empresarial" class="flex-1 py-1.5 rounded-lg text-[10px] font-black uppercase transition-all text-slate-400">Empresarial</button>
+                        <button onclick="setFilter('type', 'Agro')" id="btn-type-Agro" class="flex-1 py-1.5 rounded-lg text-[10px] font-black uppercase transition-all text-slate-400">Agro</button>
+                    </div>
+
+                    <div class="flex items-center gap-2">
+                        <div class="flex-1 flex items-center gap-1 bg-slate-50 p-1 rounded-xl border border-slate-100">
+                            <button onclick="setFilter('status', 'Todos')" id="btn-status-Todos" class="flex-1 py-1.5 rounded-lg text-[10px] font-black uppercase transition-all bg-white text-indigo-600 shadow-sm">Todos</button>
+                            <button onclick="setFilter('status', 'Pendente')" id="btn-status-Pendente" class="flex-1 py-1.5 rounded-lg text-[10px] font-black uppercase transition-all text-slate-400">Pendente</button>
+                            <button onclick="setFilter('status', 'Concluído')" id="btn-status-Concluído" class="flex-1 py-1.5 rounded-lg text-[10px] font-black uppercase transition-all text-slate-400">Concluído</button>
+                        </div>
+                        <button onclick="resetAllFilters()" class="p-2.5 bg-slate-100 text-slate-400 hover:bg-red-50 hover:text-red-500 rounded-xl transition-all shadow-sm">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" /></svg>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Tabela -->
+            <div class="bg-white border border-slate-200 rounded-2xl shadow-sm overflow-hidden">
+                <div class="overflow-x-auto custom-scrollbar">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="bg-slate-50/50 border-b border-slate-200 text-[10px] uppercase text-slate-400 font-black tracking-widest">
+                                <th class="px-6 py-4 cursor-pointer hover:text-indigo-600 transition-colors" onclick="setSort('name')">
+                                    <div class="flex items-center gap-2">CLIENTE <span id="sort-icon-name" class="text-[8px]">↓↑</span></div>
+                                </th>
+                                <th class="px-6 py-4">SETOR</th>
+                                <th class="px-6 py-4">SITUAÇÃO</th>
+                                <th class="px-6 py-4 cursor-pointer hover:text-indigo-600 transition-colors" onclick="setSort('operator')">
+                                    <div class="flex items-center gap-2">OPERADOR <span id="sort-icon-operator" class="text-[8px]">↓↑</span></div>
+                                </th>
+                                <th class="px-6 py-4 cursor-pointer hover:text-indigo-600 transition-colors" onclick="setSort('date')">
+                                    <div class="flex items-center gap-2">ÚLT. ATUALIZ. <span id="sort-icon-date" class="text-[8px]">↓↑</span></div>
+                                </th>
+                                <th class="px-6 py-4 text-center">AÇÃO</th>
+                            </tr>
+                        </thead>
+                        <tbody id="client-table-body" class="divide-y divide-slate-100">
+                            <!-- Gerado via JS -->
+                        </tbody>
+                    </table>
+                </div>
+                <div class="px-6 py-3 bg-slate-50 border-t border-slate-100 flex justify-between items-center">
+                    <span id="footer-count" class="text-[10px] font-black text-slate-400 uppercase tracking-widest italic">Processando dados...</span>
+                    <div class="flex gap-4">
+                        <div class="flex items-center gap-1"><div class="w-2 h-2 rounded-full bg-amber-400"></div><span class="text-[9px] font-bold text-slate-500 uppercase">Pendente</span></div>
+                        <div class="flex items-center gap-1"><div class="w-2 h-2 rounded-full bg-emerald-400"></div><span class="text-[9px] font-bold text-slate-500 uppercase">Concluído</span></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- Modal de Edição -->
+    <div id="edit-modal" class="hidden fixed inset-0 bg-slate-900/40 backdrop-blur-md z-50 flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl shadow-2xl w-full max-w-sm overflow-hidden border border-white transform transition-all duration-300">
+            <div class="p-6 bg-slate-50/80 border-b border-slate-100">
+                <div class="flex justify-between items-start mb-4">
+                    <div class="bg-indigo-600 text-white p-2.5 rounded-2xl">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" /></svg>
+                    </div>
+                    <button onclick="closeModal()" class="p-2 hover:bg-slate-200 rounded-xl transition-colors text-slate-400">✕</button>
+                </div>
+                <h3 class="text-lg font-black text-slate-800 leading-tight uppercase">Editar Registro</h3>
+                <p id="modal-client-name" class="text-[11px] font-bold text-slate-400 uppercase tracking-wider mt-1 truncate"></p>
+            </div>
+            
+            <div class="p-6 space-y-5">
+                <div class="space-y-2">
+                    <label class="text-[10px] font-black text-slate-400 uppercase tracking-widest">Estado da Atualização</label>
+                    <select id="modal-status" class="w-full p-3 rounded-2xl border border-slate-200 bg-slate-50 text-sm font-bold text-slate-700 outline-none focus:ring-2 focus:ring-indigo-500 transition-all">
+                        <option value="Pendente">Pendente / Aguardando</option>
+                        <option value="Concluído">Concluído (Sim)</option>
+                        <option value="Não Atualiza">Não Atualiza (N/A)</option>
+                    </select>
+                </div>
+
+                <div class="space-y-2">
+                    <label class="text-[10px] font-black text-slate-400 uppercase tracking-widest">Responsável Atual</label>
+                    <select id="modal-operator" class="w-full p-3 rounded-2xl border border-slate-200 bg-slate-50 text-sm font-bold text-slate-700 outline-none focus:ring-2 focus:ring-indigo-500 transition-all">
+                        <option value="">Selecione um operador...</option>
+                    </select>
+                </div>
+
+                <div id="modal-obs-container" class="hidden p-4 bg-amber-50 rounded-2xl border border-amber-100">
+                   <label class="text-[9px] font-black text-amber-500 uppercase tracking-widest block mb-1">Notas Internas</label>
+                   <p id="modal-obs-text" class="text-xs text-amber-700 font-medium italic leading-relaxed"></p>
+                </div>
+            </div>
+
+            <div class="p-6 pt-0">
+                <button onclick="saveUpdate()" id="save-btn" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white py-4 rounded-2xl font-black text-xs uppercase tracking-widest shadow-lg shadow-indigo-100 flex items-center justify-center gap-2 transition-all active:scale-95 disabled:opacity-50">
+                    SALVAR ALTERAÇÕES
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Scripting -->
+    <script>
+        // CONFIGURAÇÕES
+        const API_URL = "https://script.google.com/macros/s/AKfycbwDygsv8wpOamwRS8wxU7_OWPVoXdm8615mW1XfQ9CINW7ArpMQtB3UAGEhRgwC0Ve_/exec";
+        
+        // ESTADO
+        let clients = [];
+        let operators = [];
+        let filters = { search: '', operator: 'Todos', type: 'Todos', status: 'Todos' };
+        let sortConfig = { key: 'name', direction: 'asc' };
+        let currentView = 'table';
+        let isOffline = false;
+
+        // DOM ELEMENTS
+        const tableBody = document.getElementById('client-table-body');
+        const modal = document.getElementById('edit-modal');
+        const syncBtn = document.getElementById('sync-btn');
+        const syncIcon = document.getElementById('sync-icon');
+
+        // INIT
+        window.onload = () => {
+            fetchData();
+        };
+
+        // VIEW TOGGLE
+        function setView(view) {
+            currentView = view;
+            const tableSection = document.getElementById('table-section');
+            const analyticsSection = document.getElementById('analytics-section');
+            const tableBtn = document.getElementById('view-table-btn');
+            const analyticsBtn = document.getElementById('view-analytics-btn');
+
+            if (view === 'table') {
+                tableSection.classList.remove('hidden');
+                analyticsSection.classList.add('hidden');
+                tableBtn.className = "px-3 py-1.5 rounded-lg text-[10px] font-black uppercase transition-all bg-white text-indigo-600 shadow-sm";
+                analyticsBtn.className = "px-3 py-1.5 rounded-lg text-[10px] font-black uppercase transition-all text-slate-400";
+            } else {
+                tableSection.classList.add('hidden');
+                analyticsSection.classList.remove('hidden');
+                analyticsBtn.className = "px-3 py-1.5 rounded-lg text-[10px] font-black uppercase transition-all bg-white text-indigo-600 shadow-sm";
+                tableBtn.className = "px-3 py-1.5 rounded-lg text-[10px] font-black uppercase transition-all text-slate-400";
+                renderAnalytics();
+            }
+        }
+
+        // FETCH DATA
+        async function fetchData() {
+            setLoading(true);
+            try {
+                const response = await fetch(API_URL);
+                if (!response.ok) throw new Error();
+                const data = await response.json();
+                
+                clients = data.clients || [];
+                operators = data.operators || [];
+                
+                populateFilters();
+                renderTable();
+                updateKPIs();
+                if (currentView === 'analytics') renderAnalytics();
+                toggleOffline(false);
+            } catch (error) {
+                console.error("Conexão falhou:", error);
+                toggleOffline(true);
+                if (clients.length === 0) loadMockData();
+            } finally {
+                setLoading(false);
+            }
+        }
+
+        function loadMockData() {
+            clients = [
+                { id: '13', name: 'AUTO TINTAS', fantasy: 'POSTAUE & TEIXEIRA LTDA', type: 'Empresarial', status: 'Pendente', operator: 'JOSIAS', date: '2025-12-05', sheet: 'Empresarial', obs: '' },
+                { id: '87', name: 'FERCICAL', fantasy: 'FERCICAL COM DE MAT CONST LTDA', type: 'Empresarial', status: 'Concluído', operator: 'JOSIAS', date: '2025-12-28', sheet: 'Empresarial', obs: '' },
+                { id: '181', name: 'SECULUS CALÇADOS', fantasy: 'STORTI E ZENI STORTI LTDA-ME', type: 'Empresarial', status: 'Não Atualiza', operator: '', date: '', sheet: 'Empresarial', obs: 'Simples Nacional' },
+                { id: '1616', name: 'TOTAL GRAOS', fantasy: 'TOTAL GRAOS COMERCIO DE CEREAIS LTDA', type: 'Agro', status: 'Concluído', operator: 'JOÃO', date: '2026-01-02', sheet: 'Agro', obs: 'Atenção especial' },
+                { id: '1500', name: 'BOA SAFRA', fantasy: 'BOA SAFRA', type: 'Agro', status: 'Concluído', operator: 'ANDERSON', date: '2026-01-05', sheet: 'Agro', obs: '' }
+            ];
+            renderTable();
+            updateKPIs();
+        }
+
+        // RENDER ANALYTICS
+        function renderAnalytics() {
+            const doneCount = clients.filter(c => (c.status || '').toLowerCase().includes('concluído') || (c.status || '').toLowerCase() === 'sim').length;
+            const total = clients.length;
+            const percent = total > 0 ? (doneCount / total) * 100 : 0;
+
+            document.getElementById('health-percent').innerText = `${percent.toFixed(1)}%`;
+            document.getElementById('health-bar').style.width = `${percent}%`;
+
+            const dates = clients.filter(c => c.date).map(c => new Date(c.date));
+            if (dates.length >= 2 && doneCount > 0) {
+                const today = new Date();
+                const oldest = new Date(Math.min(...dates));
+                const diffTime = Math.abs(today - oldest);
+                const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24)) || 1;
+                const ratePerDay = doneCount / diffDays;
+                
+                document.getElementById('stat-avg').innerText = ratePerDay.toFixed(1);
+
+                const remaining = total - doneCount;
+                const daysToFinish = Math.ceil(remaining / ratePerDay);
+                const estimatedDate = new Date(today);
+                estimatedDate.setDate(today.getDate() + daysToFinish);
+                document.getElementById('stat-estimate').innerText = estimatedDate.toLocaleDateString('pt-BR');
+            } else {
+                document.getElementById('stat-avg').innerText = "0.0";
+                document.getElementById('stat-estimate').innerText = "Processando...";
+            }
+
+            const opCountMap = {};
+            clients.forEach(c => {
+                if (c.operator && ((c.status || '').toLowerCase().includes('concluído') || (c.status || '').toLowerCase() === 'sim')) {
+                    opCountMap[c.operator] = (opCountMap[c.operator] || 0) + 1;
+                }
+            });
+
+            const sortedOps = Object.entries(opCountMap).sort((a, b) => b[1] - a[1]);
+            const rankingList = document.getElementById('operator-ranking');
+            rankingList.innerHTML = '';
+
+            const maxVal = sortedOps.length > 0 ? sortedOps[0][1] : 1;
+
+            sortedOps.forEach(([name, count]) => {
+                const barWidth = (count / maxVal) * 100;
+                const row = document.createElement('div');
+                row.className = 'space-y-1';
+                row.innerHTML = `
+                    <div class="flex justify-between text-[10px] font-bold text-slate-500 uppercase tracking-tight">
+                        <span>${name}</span>
+                        <span>${count} concluídos</span>
+                    </div>
+                    <div class="w-full bg-slate-100 h-2 rounded-full overflow-hidden">
+                        <div class="bg-indigo-500 h-full bar-grow" style="width: ${barWidth}%"></div>
+                    </div>
+                `;
+                rankingList.appendChild(row);
+            });
+
+            if (sortedOps.length === 0) {
+                rankingList.innerHTML = `<div class="py-10 text-center text-[10px] font-bold text-slate-400 uppercase italic">Nenhuma conclusão registrada</div>`;
+            }
+        }
+
+        // RENDER TABLE
+        function renderTable() {
+            tableBody.innerHTML = '';
+            
+            let filtered = clients.filter(c => {
+                const searchMatch = (c.name || '').toLowerCase().includes(filters.search.toLowerCase()) || 
+                                   (c.id || '').toString().includes(filters.search);
+                const typeMatch = filters.type === 'Todos' || c.type === filters.type;
+                const opMatch = filters.operator === 'Todos' || c.operator === filters.operator;
+                
+                let statusMatch = true;
+                const s = (c.status || '').toLowerCase();
+                const isDone = s.includes('concluído') || s === 'sim';
+                if (filters.status === 'Pendente') statusMatch = !isDone && !s.includes('não');
+                if (filters.status === 'Concluído') statusMatch = isDone;
+
+                return searchMatch && typeMatch && opMatch && statusMatch;
+            });
+
+            filtered.sort((a, b) => {
+                let valA = a[sortConfig.key] || "";
+                let valB = b[sortConfig.key] || "";
+                if (sortConfig.key === 'date') {
+                    if (!valA && valB) return 1;
+                    if (valA && !valB) return -1;
+                }
+                valA = valA.toString().toLowerCase();
+                valB = valB.toString().toLowerCase();
+                if (valA < valB) return sortConfig.direction === 'asc' ? -1 : 1;
+                if (valA > valB) return sortConfig.direction === 'asc' ? 1 : -1;
+                return 0;
+            });
+
+            if (filtered.length === 0) {
+                tableBody.innerHTML = `<tr><td colspan="6" class="py-20 text-center text-slate-400 font-bold uppercase text-[10px] tracking-widest">Nenhum resultado encontrado</td></tr>`;
+                return;
+            }
+
+            filtered.forEach(c => {
+                const row = document.createElement('tr');
+                row.className = 'hover:bg-slate-50/80 transition-colors group border-b border-slate-100 last:border-0';
+                
+                const isDone = (c.status || '').toLowerCase().includes('concluído') || (c.status || '').toLowerCase() === 'sim';
+                const statusHtml = isDone 
+                    ? `<span class="px-3 py-1 rounded-lg text-[9px] font-black uppercase bg-emerald-100 text-emerald-700 border border-emerald-200">Concluído</span>`
+                    : (c.status === 'Não Atualiza' 
+                        ? `<span class="px-3 py-1 rounded-lg text-[9px] font-black uppercase bg-slate-100 text-slate-500 border border-slate-200">N/A</span>`
+                        : `<span class="px-3 py-1 rounded-lg text-[9px] font-black uppercase bg-amber-100 text-amber-700 border border-amber-200">Pendente</span>`);
+
+                const obsIcon = c.obs ? `
+                    <div class="relative group/obs inline-block ml-2 cursor-help align-middle">
+                        <span class="flex h-4 w-4">
+                          <span class="animate-ping absolute inline-flex h-4 w-4 rounded-full bg-amber-400 opacity-20"></span>
+                          <svg xmlns="http://www.w3.org/2000/svg" class="relative inline-flex h-4 w-4 text-amber-500" viewBox="0 0 20 20" fill="currentColor">
+                            <path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7-4a1 1 0 11-2 0 1 1 0 012 0zM9 9a1 1 0 000 2v3a1 1 0 001 1h1a1 1 0 100-2v-3a1 1 0 00-1-1H9z" clip-rule="evenodd" />
+                          </svg>
+                        </span>
+                        <div class="absolute left-1/2 -translate-x-1/2 bottom-full mb-3 hidden group-hover/obs:block bg-slate-900 text-white text-[10px] p-3 rounded-xl shadow-2xl z-50 min-w-[200px] font-medium normal-case whitespace-normal leading-relaxed border border-slate-700 text-center">
+                            ${c.obs}
+                            <div class="absolute top-full left-1/2 -translate-x-1/2 border-8 border-transparent border-t-slate-900"></div>
+                        </div>
+                    </div>` : '';
+
+                const formattedDate = c.date ? new Date(c.date).toLocaleDateString('pt-BR') : '<span class="text-slate-300 font-medium">Nunca</span>';
+
+                row.innerHTML = `
+                    <td class="px-6 py-4">
+                        <div class="flex items-center gap-3">
+                            <span class="text-[9px] font-black bg-slate-100 px-1.5 py-0.5 rounded text-slate-500 border border-slate-200 tracking-tighter shadow-sm">#${c.id}</span>
+                            <div>
+                                <div class="font-bold text-slate-800 text-sm leading-none mb-1 uppercase tracking-tight flex items-center">${c.name} ${obsIcon}</div>
+                                <div class="text-[10px] text-slate-400 font-medium truncate max-w-[180px]">${c.fantasy}</div>
+                            </div>
+                        </div>
+                    </td>
+                    <td class="px-6 py-4">
+                        <div class="flex items-center gap-1.5">
+                            <span class="text-[10px] font-black text-slate-500 uppercase tracking-tighter">${c.type}</span>
+                        </div>
+                    </td>
+                    <td class="px-6 py-4">${statusHtml}</td>
+                    <td class="px-6 py-4">
+                        <div class="flex items-center gap-2">
+                            ${c.operator ? `<div class="w-6 h-6 rounded-full bg-indigo-100 text-indigo-600 flex items-center justify-center text-[10px] font-black border border-indigo-200">${c.operator.charAt(0)}</div><span class="text-xs font-bold text-slate-600">${c.operator}</span>` : `<span class="text-[10px] text-slate-300 italic">Disponível</span>`}
+                        </div>
+                    </td>
+                    <td class="px-6 py-4 text-[10px] font-bold text-slate-400">${formattedDate}</td>
+                    <td class="px-6 py-4 text-center">
+                        <button onclick="openModal('${c.id}', '${c.sheet}')" class="bg-indigo-50 text-indigo-600 p-2.5 rounded-xl hover:bg-indigo-600 hover:text-white transition-all shadow-sm active:scale-90">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" /></svg>
+                        </button>
+                    </td>
+                `;
+                tableBody.appendChild(row);
+            });
+
+            document.getElementById('footer-count').innerText = `Exibindo ${filtered.length} de ${clients.length} registros`;
+            updateSortIcons();
+        }
+
+        // FILTERS
+        function applyFilters() {
+            filters.search = document.getElementById('search-input').value;
+            filters.operator = document.getElementById('operator-filter').value;
+            renderTable();
+        }
+
+        function setFilter(key, value) {
+            filters[key] = value;
+            const buttons = document.querySelectorAll(`[id^="btn-${key}-"]`);
+            buttons.forEach(btn => {
+                const isActive = btn.id === `btn-${key}-${value}`;
+                btn.className = isActive 
+                    ? "flex-1 py-1.5 rounded-lg text-[10px] font-black uppercase transition-all bg-white text-indigo-600 shadow-sm"
+                    : "flex-1 py-1.5 rounded-lg text-[10px] font-black uppercase transition-all text-slate-400";
+            });
+            renderTable();
+        }
+
+        function resetAllFilters() {
+            document.getElementById('search-input').value = '';
+            document.getElementById('operator-filter').value = 'Todos';
+            filters = { search: '', operator: 'Todos', type: 'Todos', status: 'Todos' };
+            setFilter('type', 'Todos');
+            setFilter('status', 'Todos');
+            renderTable();
+        }
+
+        // SORTING
+        function setSort(key) {
+            if (sortConfig.key === key) {
+                sortConfig.direction = sortConfig.direction === 'asc' ? 'desc' : 'asc';
+            } else {
+                sortConfig.key = key;
+                sortConfig.direction = 'asc';
+            }
+            renderTable();
+        }
+
+        function updateSortIcons() {
+            ['name', 'operator', 'date'].forEach(k => {
+                const el = document.getElementById(`sort-icon-${k}`);
+                if (sortConfig.key === k) {
+                    el.innerText = sortConfig.direction === 'asc' ? '↓' : '↑';
+                    el.className = 'text-indigo-600 font-black scale-125 transition-transform inline-block';
+                } else {
+                    el.innerText = '↓↑';
+                    el.className = 'text-slate-300';
+                }
+            });
+        }
+
+        // UI HELPERS
+        function updateKPIs() {
+            const total = clients.length;
+            const done = clients.filter(c => (c.status || '').toLowerCase().includes('concluído') || (c.status || '').toLowerCase() === 'sim').length;
+            const pending = total - done;
+
+            document.getElementById('stat-total').innerText = total;
+            document.getElementById('stat-done').innerText = done;
+            document.getElementById('stat-pending').innerText = pending;
+            document.getElementById('stat-percent').innerText = `${total ? ((done / total) * 100).toFixed(1) : 0}% concluído`;
+        }
+
+        function populateFilters() {
+            const filterSelect = document.getElementById('operator-filter');
+            const modalSelect = document.getElementById('modal-operator');
+            
+            filterSelect.innerHTML = '<option value="Todos">Filtrar por Operador</option>';
+            modalSelect.innerHTML = '<option value="">Selecione um operador...</option>';
+
+            operators.forEach(op => {
+                const opt1 = document.createElement('option');
+                opt1.value = op.name;
+                opt1.innerText = op.name;
+                filterSelect.appendChild(opt1);
+
+                const opt2 = document.createElement('option');
+                opt2.value = op.name;
+                opt2.innerText = op.name;
+                modalSelect.appendChild(opt2);
+            });
+        }
+
+        function setLoading(state) {
+            if (state) {
+                syncIcon.classList.add('animate-spin');
+                syncBtn.disabled = true;
+            } else {
+                syncIcon.classList.remove('animate-spin');
+                syncBtn.disabled = false;
+            }
+        }
+
+        function toggleOffline(state) {
+            isOffline = state;
+            const banner = document.getElementById('offline-banner');
+            if (state) banner.classList.remove('hidden');
+            else banner.classList.add('hidden');
+        }
+
+        // MODAL
+        function openModal(id, sheet) {
+            const client = clients.find(c => c.id == id && c.sheet == sheet);
+            if (!client) return;
+            
+            window.currentEditingId = id;
+            window.currentEditingSheet = sheet;
+
+            document.getElementById('modal-client-name').innerText = client.name;
+            document.getElementById('modal-status').value = client.status.includes('Concluído') ? 'Concluído' : (client.status === 'Não Atualiza' ? 'Não Atualiza' : 'Pendente');
+            document.getElementById('modal-operator').value = client.operator || '';
+
+            const obsContainer = document.getElementById('modal-obs-container');
+            if (client.obs) {
+                obsContainer.classList.remove('hidden');
+                document.getElementById('modal-obs-text').innerText = `${client.obs}`;
+            } else {
+                obsContainer.classList.add('hidden');
+            }
+
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeModal() {
+            modal.classList.remove('flex');
+            modal.classList.add('hidden');
+        }
+
+        async function saveUpdate() {
+            const status = document.getElementById('modal-status').value;
+            const operator = document.getElementById('modal-operator').value;
+            const client = clients.find(c => c.id == window.currentEditingId && c.sheet == window.currentEditingSheet);
+
+            if (!client) return;
+
+            const saveBtn = document.getElementById('save-btn');
+            saveBtn.disabled = true;
+            saveBtn.innerHTML = `<div class="w-4 h-4 border-2 border-white loader rounded-full mr-2"></div> SALVANDO...`;
+
+            // Otimista
+            client.status = status;
+            client.operator = operator;
+            client.date = new Date().toISOString();
+
+            renderTable();
+            updateKPIs();
+            if (currentView === 'analytics') renderAnalytics();
+
+            if (isOffline) {
+                setTimeout(() => {
+                    saveBtn.disabled = false;
+                    saveBtn.innerText = 'SALVAR ALTERAÇÕES';
+                    closeModal();
+                }, 500);
+                return;
+            }
+
+            try {
+                await fetch(API_URL, {
+                    method: 'POST',
+                    mode: 'no-cors',
+                    headers: { 'Content-Type': 'text/plain' },
+                    body: JSON.stringify({
+                        id: window.currentEditingId,
+                        status: status,
+                        operator: operator,
+                        sheet: client.sheet
+                    })
+                });
+
+                closeModal();
+                setTimeout(fetchData, 1500);
+            } catch (err) {
+                alert("Erro ao salvar dados.");
+            } finally {
+                saveBtn.disabled = false;
+                saveBtn.innerText = 'SALVAR ALTERAÇÕES';
+            }
+        }
+    </script>
+</body>
+</html>
